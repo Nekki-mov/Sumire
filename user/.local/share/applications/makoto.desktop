@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Makoto
+Comment=Sumire System Diagnostics
+Exec=/usr/bin/qs -p "/home/nekki/.config/quickshell/makoto/shell.qml"
+Icon=utilities-system-monitor
+Terminal=false
+Categories=System;Monitor;

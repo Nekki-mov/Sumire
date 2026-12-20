@@ -39,3 +39,15 @@ hl.window_rule({
     center = true,
     size = { 480, 560 }
 })
+
+-- Makoto system diagnostics
+hl.window_rule({
+    name = "sumire-makoto",
+    match = {
+        class = "^org[.]quickshell$",
+        title = "^Makoto - Sumire$"
+    },
+    float = true,
+    center = true,
+    size = { 800, 550 }
+})
