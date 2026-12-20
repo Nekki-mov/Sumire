@@ -44,3 +44,12 @@ No additional persistent monitoring process is required.
 
 Validated after restarting ryoku-shell.service.
 Cold boot validation remains pending.
+
+## OpenGL validation — 2026-12-20
+
+- Default renderer: Intel UHD Graphics 630.
+- On-demand renderer: NVIDIA Quadro P1000.
+- OpenGL 4.6 via GLX/XWayland.
+- Sustained rendering: 20 seconds at approximately 60 FPS.
+- Automatic module unloading and D3cold after 60 seconds.
+- Native Wayland/EGL remains untested.
