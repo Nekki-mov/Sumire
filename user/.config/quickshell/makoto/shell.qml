@@ -90,7 +90,7 @@ ShellRoot {
                 c => c.status !== "ok"
             ).length : 0
 
-        color: base
+        color: "transparent"
 
         SystemPalette {
             id: systemColors
@@ -170,14 +170,8 @@ ShellRoot {
 
         background: Rectangle {
             gradient: Gradient {
-                GradientStop {
-                    position: 0
-                    color: Qt.lighter(root.base, 1.12)
-                }
-                GradientStop {
-                    position: 1
-                    color: root.base
-                }
+                GradientStop { position: 0; color: root.blend(root.base, root.accent, 0.07, 0.97) }
+                GradientStop { position: 1; color: root.glass(root.base, 0.985) }
             }
         }
 
@@ -340,456 +334,275 @@ ShellRoot {
             }
         }
 
-        component IconButton: Button {
-            id: control
+        function glass(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }
+        function blend(a, b, t, opacity) {
+            return Qt.rgba(a.r + (b.r-a.r)*t, a.g + (b.g-a.g)*t,
+                           a.b + (b.b-a.b)*t, opacity)
+        }
+        onReportChanged: {
+            if (!report || selectedIndex >= report.cards.length)
+                selectedIndex = 0
+        }
 
-            property string symbol: ""
-
-            implicitWidth: 40
-            implicitHeight: 40
-            padding: 10
-            hoverEnabled: true
-
-            Accessible.name: text
-
-            ToolTip.visible: hovered
-            ToolTip.delay: 450
-            ToolTip.text: text
-
-            contentItem: Glyph {
-                symbol: control.symbol
-                ink: control.enabled
-                    ? root.accent : root.mutedInk
+        component GlassPane: Rectangle {
+            id: pane
+            radius: 24
+            border.color: root.glass(root.accent, 0.26)
+            gradient: Gradient {
+                GradientStop { position: 0; color: root.blend(root.panel, root.accent, 0.09, 0.98) }
+                GradientStop { position: 1; color: root.blend(root.base, root.panel, 0.32, 0.98) }
             }
-
-            background: Rectangle {
-                radius: 20
-
-                color: Qt.rgba(
-                    root.accent.r,
-                    root.accent.g,
-                    root.accent.b,
-                    control.down ? 0.25 :
-                    control.hovered ? 0.14 : 0.05
-                )
-
-                border.color: root.rim
-
-                Behavior on color {
-                    ColorAnimation { duration: 130 }
+            Rectangle {
+                anchors.fill: parent; anchors.margins: 1
+                radius: pane.radius - 1; color: "transparent"
+                border.color: root.glass(root.ink, 0.06)
+            }
+            Rectangle {
+                anchors.top: parent.top; anchors.topMargin: 1
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: parent.width - 46; height: 1
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: "transparent" }
+                    GradientStop { position: 0.5; color: root.glass(root.accent, 0.48) }
+                    GradientStop { position: 1; color: "transparent" }
                 }
             }
         }
 
+        component IconButton: Button {
+            id: action
+            property string symbol: ""
+            implicitWidth: 42; implicitHeight: 42; padding: 11
+            hoverEnabled: true
+            Accessible.name: text
+            ToolTip.visible: hovered; ToolTip.delay: 450; ToolTip.text: text
+            contentItem: Glyph {
+                symbol: action.symbol
+                ink: action.enabled ? root.accent : root.mutedInk
+                opacity: action.enabled ? 1 : 0.55
+            }
+            background: Rectangle {
+                radius: width / 2
+                color: root.glass(root.accent, action.down ? 0.24 : action.hovered ? 0.15 : 0.07)
+                border.color: root.glass(root.accent, action.activeFocus ? 0.8 : 0.30)
+                Behavior on color { ColorAnimation { duration: 130 } }
+            }
+        }
+
         ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: 19
-            spacing: 13
-
+            anchors.fill: parent; anchors.margins: 19; spacing: 13
             RowLayout {
-                Layout.fillWidth: true
-                spacing: 9
-
+                Layout.fillWidth: true; spacing: 10
                 ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 4
-
+                    Layout.fillWidth: true; spacing: 3
                     Text {
-                        text: "Makoto"
-                        color: root.ink
-                        font.pixelSize: 26
-                        font.weight: Font.DemiBold
+                        text: "Makoto"; color: root.ink
+                        font.pixelSize: 29; font.weight: Font.DemiBold
                     }
-
                     Text {
-                        text: collector.running
-                            ? "Running diagnostics..."
-                            : root.errorText !== ""
-                            ? root.errorText
-                            : !root.report
-                            ? "Waiting for report"
-                            : root.report.cards.length
-                                + " sections · "
-                                + root.attentionCount
-                                + " require review"
-
-                        color: root.mutedInk
-                        font.pixelSize: 12
+                        Layout.fillWidth: true; elide: Text.ElideRight
+                        text: collector.running ? "Checking system…" : root.errorText !== "" ? root.errorText
+                            : !root.report || !root.report.cards.length ? "No diagnostic report"
+                            : root.attentionCount ? root.attentionCount + " sections require review"
+                            : "No reported issues"
+                        color: root.errorText !== "" ? root.stateColor("warn") : root.mutedInk
+                        font.pixelSize: 12; textFormat: Text.PlainText
                     }
                 }
-
-                Item { Layout.fillWidth: true }
-
                 IconButton {
-                    symbol: "Refresh"
-                    text: "Refresh diagnostics"
-                    enabled: !collector.running
-                    onClicked: root.refresh(false)
+                    symbol: "Refresh"; text: "Refresh diagnostics"
+                    enabled: !collector.running; onClicked: root.refresh(false)
                 }
-
                 IconButton {
-                    symbol: "Export"
-                    text: "Export JSON report"
-                    enabled: !collector.running && !!root.report
-                    onClicked: root.refresh(true)
+                    symbol: "Export"; text: "Export JSON report"
+                    enabled: !collector.running && !!root.report; onClicked: root.refresh(true)
                 }
             }
 
-            Rectangle {
-                id: enclosure
-
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-
-                radius: 20
-                border.width: 1
-                border.color: root.rim
-                clip: true
-
-                gradient: Gradient {
-                    GradientStop {
-                        position: 0
-                        color: Qt.tint(
-                            root.panel,
-                            Qt.rgba(
-                                root.accent.r,
-                                root.accent.g,
-                                root.accent.b,
-                                0.045
-                            )
-                        )
-                    }
-
-                    GradientStop {
-                        position: 1
-                        color: root.base
-                    }
-                }
-
-                Rectangle {
-                    anchors.top: parent.top
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: parent.width - 55
-                    height: 1
-
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-
-                        GradientStop {
-                            position: 0
-                            color: "transparent"
-                        }
-                        GradientStop {
-                            position: 0.5
-                            color: root.rim
-                        }
-                        GradientStop {
-                            position: 1
-                            color: "transparent"
-                        }
-                    }
-                }
-
+            GlassPane {
+                Layout.fillWidth: true; Layout.fillHeight: true
                 RowLayout {
-                    anchors.fill: parent
-                    anchors.margins: 12
-                    spacing: 14
-
-                    ListView {
-                        id: navigation
-
-                        Layout.preferredWidth: 220
-                        Layout.minimumWidth: 200
-                        Layout.fillHeight: true
-
-                        clip: true
-                        spacing: 3
-                        currentIndex: root.selectedIndex
-
-                        model: root.report
-                            ? root.report.cards : []
-
-                        Keys.onUpPressed: {
-                            root.selectedIndex = Math.max(
-                                0, root.selectedIndex - 1
-                            )
-                        }
-
-                        Keys.onDownPressed: {
-                            root.selectedIndex = Math.min(
-                                count - 1, root.selectedIndex + 1
-                            )
-                        }
-
-                        delegate: ItemDelegate {
-                            id: entry
-
-                            required property var modelData
-                            required property int index
-
-                            width: navigation.width
-                            height: 46
-                            padding: 9
-                            hoverEnabled: true
-
-                            readonly property bool chosen:
-                                index === root.selectedIndex
-
-                            onClicked: {
-                                root.selectedIndex = index
-                                navigation.forceActiveFocus()
-                            }
-
-                            background: Rectangle {
-                                radius: 11
-
-                                color: Qt.rgba(
-                                    root.accent.r,
-                                    root.accent.g,
-                                    root.accent.b,
-                                    entry.chosen ? 0.13 :
-                                    entry.hovered ? 0.055 : 0
-                                )
-
-                                border.width: entry.chosen ? 1 : 0
-                                border.color: root.rim
-
-                                Behavior on color {
-                                    ColorAnimation {
-                                        duration: 120
-                                    }
-                                }
-                            }
-
-                            contentItem: RowLayout {
-                                spacing: 10
-
-                                Glyph {
-                                    symbol: entry.modelData.title
-                                    ink: entry.chosen
-                                        ? root.accent
-                                        : root.mutedInk
-
-                                    Layout.preferredWidth: 21
-                                    Layout.preferredHeight: 21
-                                }
-
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 2
-
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: entry.modelData.title
-                                        color: root.ink
-                                        font.pixelSize: 13
-                                        font.weight: Font.Medium
-                                        elide: Text.ElideRight
-                                    }
-
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: entry.modelData.value
-                                        color: root.mutedInk
-                                        font.pixelSize: 10
-                                        elide: Text.ElideRight
-                                    }
-                                }
-
-                                Rectangle {
-                                    width: 5
-                                    height: 5
-                                    radius: 3
-                                    color: root.stateColor(
-                                        entry.modelData.status
-                                    )
-                                }
-                            }
-                        }
-                    }
-
+                    anchors.fill: parent; anchors.margins: 9; spacing: 0
                     Rectangle {
-                        Layout.fillHeight: true
-                        Layout.preferredWidth: 1
-                        color: root.rim
-                        opacity: 0.50
+                        Layout.preferredWidth: Math.max(184, Math.min(214, root.width * 0.27))
+                        Layout.fillHeight: true; radius: 17
+                        color: root.glass(root.base, 0.45)
+                        ListView {
+                            id: navigation
+                            anchors.fill: parent; anchors.margins: 5
+                            clip: true; spacing: 3; boundsBehavior: Flickable.StopAtBounds
+                            model: root.report ? root.report.cards : []
+                            currentIndex: root.selectedIndex; keyNavigationEnabled: false
+                            Keys.onUpPressed: {
+                                if (count > 0) root.selectedIndex = Math.max(0, root.selectedIndex - 1)
+                            }
+                            Keys.onDownPressed: {
+                                if (count > 0) root.selectedIndex = Math.min(count - 1, root.selectedIndex + 1)
+                            }
+                            onCurrentIndexChanged: {
+                                if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+                            }
+                            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                            delegate: ItemDelegate {
+                                id: entry
+                                required property var modelData
+                                required property int index
+                                readonly property bool chosen: index === root.selectedIndex
+                                width: navigation.width - 4; height: 47; padding: 9
+                                hoverEnabled: true
+                                Accessible.name: modelData.title + ", " + modelData.value
+                                onClicked: { root.selectedIndex = index; navigation.forceActiveFocus() }
+                                background: Rectangle {
+                                    radius: 14
+                                    color: root.glass(root.accent, entry.chosen ? 0.13 : entry.hovered ? 0.055 : 0)
+                                    border.color: root.glass(root.accent, entry.chosen ? 0.34 : 0)
+                                    Behavior on color { ColorAnimation { duration: 130 } }
+                                }
+                                contentItem: RowLayout {
+                                    spacing: 10
+                                    Glyph {
+                                        symbol: entry.modelData.title
+                                        ink: entry.chosen ? root.accent : root.mutedInk
+                                        Layout.preferredWidth: 22; Layout.preferredHeight: 22
+                                    }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true; spacing: 2
+                                        Text {
+                                            Layout.fillWidth: true; elide: Text.ElideRight
+                                            text: entry.modelData.title; color: root.ink
+                                            font.pixelSize: 13; font.weight: Font.Medium
+                                            textFormat: Text.PlainText
+                                        }
+                                        Text {
+                                            Layout.fillWidth: true; elide: Text.ElideRight
+                                            text: entry.modelData.value; color: root.mutedInk
+                                            font.pixelSize: 11; textFormat: Text.PlainText
+                                        }
+                                    }
+                                    Rectangle {
+                                        visible: entry.modelData.status !== "ok"
+                                        Layout.preferredWidth: 6; Layout.preferredHeight: 6; radius: 3
+                                        color: root.stateColor(entry.modelData.status)
+                                    }
+                                }
+                            }
+                        }
                     }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        Layout.leftMargin: 8
-                        Layout.rightMargin: 8
-                        Layout.topMargin: 9
-                        spacing: 11
-
-                        RowLayout {
-                            Layout.fillWidth: true
-
-                            Text {
-                                Layout.fillWidth: true
-                                text: root.selected
-                                    ? root.selected.title : ""
-                                color: root.mutedInk
-                                font.pixelSize: 13
+                    Flickable {
+                        id: detailView
+                        Layout.fillWidth: true; Layout.fillHeight: true
+                        Layout.margins: 20; clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        contentWidth: width; contentHeight: detailColumn.implicitHeight
+                        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                        ColumnLayout {
+                            id: detailColumn
+                            width: Math.max(0, detailView.width - 8); spacing: 15
+                            RowLayout {
+                                Layout.fillWidth: true; spacing: 13
+                                Rectangle {
+                                    Layout.preferredWidth: 52; Layout.preferredHeight: 52; radius: 18
+                                    color: root.glass(root.accent, 0.13)
+                                    border.color: root.glass(root.accent, 0.30)
+                                    visible: !!root.selected
+                                    Glyph {
+                                        anchors.centerIn: parent; width: 27; height: 27
+                                        symbol: root.selected ? root.selected.title : ""
+                                    }
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true; spacing: 4
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: root.selected ? root.selected.title : "Diagnostics"
+                                        color: root.mutedInk; font.pixelSize: 13
+                                        textFormat: Text.PlainText
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true; Layout.minimumWidth: 0
+                                        text: root.selected ? root.selected.value : collector.running ? "Checking…" : "No report"
+                                        color: root.accent; font.pixelSize: 30; font.weight: Font.DemiBold
+                                        wrapMode: Text.Wrap; textFormat: Text.PlainText
+                                    }
+                                }
                             }
-
                             Text {
-                                text: !root.selected ? "" :
-                                    root.selected.status === "ok"
-                                    ? "Checks passed" :
-                                    root.selected.status === "warn"
-                                    ? "Review required" :
-                                      "Unverified"
-
-                                color: root.selected
-                                    ? root.stateColor(
-                                        root.selected.status
-                                    ) : root.mutedInk
-
-                                font.pixelSize: 11
+                                Layout.fillWidth: true; visible: !!root.selected
+                                text: !root.selected ? "" : root.selected.status === "ok" ? "Reported checks passed"
+                                    : root.selected.status === "warn" ? "Review required" : "Unverified"
+                                color: root.selected ? root.stateColor(root.selected.status) : root.mutedInk
+                                font.pixelSize: 12; textFormat: Text.PlainText
                             }
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-
-                            text: root.selected
-                                ? root.selected.value
-                                : "Waiting for diagnostics"
-
-                            color: root.accent
-                            font.pixelSize: 32
-                            font.weight: Font.DemiBold
-                            wrapMode: Text.Wrap
-                            textFormat: Text.PlainText
-                        }
-
-                        Rectangle {
-                            Layout.fillWidth: true
-                            implicitHeight: 5
-                            radius: 3
-
-                            visible: root.selected
-                                && root.selected.title === "Power"
-                                && !isNaN(parseFloat(
-                                    root.selected.value
-                                ))
-
-                            color: Qt.rgba(
-                                root.accent.r,
-                                root.accent.g,
-                                root.accent.b,
-                                0.13
-                            )
-
                             Rectangle {
-                                radius: 3
-                                height: parent.height
-
-                                width: parent.width * Math.min(
-                                    1, Math.max(
-                                        0,
-                                        root.selected
-                                        ? (parseFloat(
-                                            root.selected.value
-                                        ) || 0) / 100 : 0
-                                    )
-                                )
-
-                                color: root.accent
-                            }
-                        }
-
-                        Rectangle {
-                            Layout.fillWidth: true
-                            implicitHeight: 1
-                            color: root.rim
-                        }
-
-                        Repeater {
-                            model: root.selected
-                                ? root.selected.detail.split("\n")
-                                : []
-
-                            delegate: RowLayout {
-                                id: detailRow
-
-                                required property string modelData
-
-                                readonly property int colon:
-                                    modelData.indexOf(":")
-
-                                Layout.fillWidth: true
-                                spacing: 12
-
-                                Text {
-                                    Layout.fillWidth: true
-
-                                    text: detailRow.colon < 0
-                                        ? detailRow.modelData
-                                        : detailRow.modelData.slice(
-                                            0, detailRow.colon
-                                        )
-
-                                    color: root.mutedInk
-                                    font.pixelSize: 13
-                                    wrapMode: Text.Wrap
-                                    textFormat: Text.PlainText
+                                Layout.fillWidth: true; implicitHeight: 6; radius: 3
+                                readonly property real fraction: root.selected ? Math.max(0, Math.min(1, (parseFloat(root.selected.value) || 0) / 100)) : 0
+                                visible: !!root.selected && root.selected.title === "Power" && /^\d+(\.\d+)?%$/.test(root.selected.value)
+                                color: root.glass(root.accent, 0.13)
+                                Rectangle {
+                                    width: parent.width * parent.fraction; height: parent.height; radius: 3
+                                    color: root.accent
+                                    Behavior on width { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                                 }
-
-                                Text {
-                                    visible: detailRow.colon >= 0
-
-                                    text: detailRow.modelData.slice(
-                                        detailRow.colon + 1
-                                    ).trim()
-
-                                    color: root.ink
-                                    font.pixelSize: 13
-                                    textFormat: Text.PlainText
+                            }
+                            Rectangle {
+                                Layout.fillWidth: true; implicitHeight: 1
+                                color: root.glass(root.ink, 0.13); visible: !!root.selected
+                            }
+                            Repeater {
+                                model: root.selected ? String(root.selected.detail || "").split("\n").filter(s => s.trim().length) : []
+                                delegate: RowLayout {
+                                    id: detailRow
+                                    required property string modelData
+                                    readonly property int colon: modelData.indexOf(":")
+                                    Layout.fillWidth: true; spacing: 12
+                                    Text {
+                                        Layout.fillWidth: true; Layout.minimumWidth: 0
+                                        Layout.preferredWidth: detailColumn.width * 0.44
+                                        text: detailRow.colon < 0 ? detailRow.modelData : detailRow.modelData.slice(0, detailRow.colon)
+                                        color: root.mutedInk; font.pixelSize: 13
+                                        wrapMode: Text.Wrap; textFormat: Text.PlainText
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true; Layout.minimumWidth: 0
+                                        Layout.preferredWidth: detailColumn.width * 0.56
+                                        visible: detailRow.colon >= 0
+                                        text: detailRow.modelData.slice(detailRow.colon + 1).trim()
+                                        color: root.ink; font.pixelSize: 13; horizontalAlignment: Text.AlignRight
+                                        wrapMode: Text.Wrap; textFormat: Text.PlainText
+                                    }
                                 }
                             }
                         }
-
-                        Item {
-                            Layout.fillHeight: true
+                        Connections {
+                            target: root
+                            function onSelectedIndexChanged() { detailView.contentY = 0; sectionFade.restart() }
+                        }
+                        NumberAnimation {
+                            id: sectionFade; target: detailColumn; property: "opacity"
+                            from: 0.62; to: 1; duration: 160; easing.type: Easing.OutCubic
                         }
                     }
                 }
             }
-
             Text {
-                Layout.fillWidth: true
-                visible: root.exportPath !== ""
-                text: "Saved: " + root.exportPath
-                color: root.accent
-                font.pixelSize: 11
-                elide: Text.ElideMiddle
+                id: exportLabel
+                Layout.fillWidth: true; visible: root.exportPath !== ""
+                text: "Saved: " + root.exportPath; color: root.accent
+                font.pixelSize: 11; elide: Text.ElideMiddle; textFormat: Text.PlainText
+                HoverHandler { id: exportHover }
+                ToolTip.visible: exportHover.hovered; ToolTip.text: root.exportPath
             }
-
             RowLayout {
                 Layout.fillWidth: true
-
                 Text {
-                    Layout.fillWidth: true
-                    text: root.nativeColors
-                        ? "Ryoku palette"
-                        : "Qt palette · Ryoku colors unavailable"
-
-                    color: root.mutedInk
-                    font.pixelSize: 11
+                    Layout.fillWidth: true; elide: Text.ElideRight
+                    text: root.nativeColors ? "Ryoku palette" : "Qt palette · Ryoku colors unavailable"
+                    color: root.mutedInk; font.pixelSize: 11
                 }
-
                 Text {
-                    text: root.report
-                        ? "Last check: "
-                            + new Date(root.report.timestamp)
-                                .toLocaleTimeString(Qt.locale(), "hh:mm")
-                        : ""
-
-                    color: root.mutedInk
-                    font.pixelSize: 11
+                    text: root.report ? "Last check: " + new Date(root.report.timestamp).toLocaleTimeString(Qt.locale(), "hh:mm") : ""
+                    color: root.mutedInk; font.pixelSize: 11
                 }
             }
         }
