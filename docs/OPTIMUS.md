@@ -30,3 +30,17 @@ Enable the root NVIDIA power management service after installation.
 
 Confirm GPU activation and return to D3cold.
 Revalidate session startup after reboot.
+
+## Desktop layer ordering
+
+Optimus remains on the Wayland bottom layer.
+
+The systemd drop-in propagates Ryoku shell restarts to the
+Optimus widget. An ExecStartPre helper waits for the
+ryoku-widgets layer before starting Quickshell.
+
+The wait is bounded to 12 seconds.
+No additional persistent monitoring process is required.
+
+Validated after restarting ryoku-shell.service.
+Cold boot validation remains pending.
