@@ -1,0 +1,14 @@
+[Unit]
+Description=Sumire Optimus desktop widget
+PartOf=ryoku-session.target
+After=ryoku-shell.service
+ConditionEnvironment=WAYLAND_DISPLAY
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/qs -p %h/.config/quickshell/sumire-optimus-widget/shell.qml
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=ryoku-shell.service

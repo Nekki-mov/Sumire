@@ -27,3 +27,15 @@ hl.env("__EGL_VENDOR_LIBRARY_FILENAMES", "/usr/share/glvnd/egl_vendor.d/50_mesa.
 
 -- KDE dynamic theme integration
 hl.env("QT_QPA_PLATFORMTHEME", "kde")
+
+-- Sumire Optimus control panel
+hl.window_rule({
+    name = "sumire-optimus",
+    match = {
+        class = "^org[.]quickshell$",
+        title = "^Sumire - Optimus$"
+    },
+    float = true,
+    center = true,
+    size = { 480, 560 }
+})

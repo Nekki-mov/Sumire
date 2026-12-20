@@ -1,0 +1,24 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+[[ $EUID -eq 0 && $# -eq 0 ]] || exit 1
+
+gpu=/sys/bus/pci/devices/0000:01:00.0
+run=/run/nvidia-idle-poweroff
+
+[[ $(cat "$gpu/vendor") == "0x10de" ]] || exit 1
+
+exec 8<"$run/lease.lock"
+flock -s 8
+
+exec 9>>"$run/wake.lock"
+flock -x 9
+
+echo on > "$gpu/power/control"
+
+/usr/bin/modprobe nvidia
+/usr/bin/modprobe nvidia_drm
+/usr/bin/modprobe nvidia_uvm
+/usr/bin/udevadm settle --timeout=10
+
+test -c /dev/dri/by-path/pci-0000:01:00.0-render

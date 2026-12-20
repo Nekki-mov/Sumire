@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Sumire - Optimus
+Comment=Discrete GPU status
+Exec=/usr/bin/qs -p "/home/nekki/.config/quickshell/sumire-optimus/shell.qml"
+Icon=video-display
+Terminal=false
+Categories=System;Monitor;
