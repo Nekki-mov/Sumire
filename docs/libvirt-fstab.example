@@ -1,0 +1,1 @@
+UUID=<BTRFS_UUID> /var/lib/libvirt/images btrfs rw,noatime,compress=zstd:1,ssd,space_cache=v2,subvol=/@libvirt 0 0

@@ -1,0 +1,8 @@
+polkit.addRule(function(action, subject) {
+    if (action.id === "org.libvirt.unix.manage" &&
+        subject.user === "nekki" &&
+        subject.local &&
+        subject.active) {
+        return polkit.Result.YES;
+    }
+});
