@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=AIR - Anohana
+Description=Violet boot experiment
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/air-anohana
+ScriptFile=/usr/share/plymouth/themes/air-anohana/air-anohana.script

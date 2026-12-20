@@ -1,0 +1,108 @@
+#!/usr/bin/python
+
+import fcntl
+import glob
+import os
+import stat
+import subprocess
+import time
+from pathlib import Path
+
+GPU = Path("/sys/bus/pci/devices/0000:01:00.0")
+LEASE = "/run/nvidia-idle-poweroff/lease.lock"
+TIMEOUT = 60
+INTERVAL = 5
+
+MODULES = (
+    "nvidia_drm",
+    "nvidia_uvm",
+    "nvidia_modeset",
+    "nvidia",
+)
+
+def log(message):
+    print(message, flush=True)
+
+def loaded_modules():
+    return [m for m in MODULES if Path("/sys/module", m).exists()]
+
+def gpu_busy():
+    paths = [
+        "/dev/dri/by-path/pci-0000:01:00.0-card",
+        "/dev/dri/by-path/pci-0000:01:00.0-render",
+    ]
+    paths += glob.glob("/dev/nvidia*")
+    paths += glob.glob("/dev/nvidia-caps/*")
+
+    devices = [
+        p for p in paths
+        if os.path.exists(p) and stat.S_ISCHR(os.stat(p).st_mode)
+    ]
+
+    if not devices:
+        return bool(loaded_modules())
+
+    result = subprocess.run(
+        ["/usr/bin/fuser", *devices],
+        capture_output=True,
+        timeout=10,
+    )
+
+    # Only an unambiguous "no clients" allows poweroff.
+    return (
+        result.returncode != 1
+        or bool(result.stdout.strip())
+        or bool(result.stderr.strip())
+    )
+
+def poweroff():
+    modules = loaded_modules()
+
+    if modules:
+        subprocess.run(
+            ["/usr/bin/modprobe", "-r", *modules],
+            check=True,
+            timeout=20,
+        )
+
+    if loaded_modules():
+        raise RuntimeError("NVIDIA modules remain loaded")
+
+    (GPU / "power/control").write_text("auto\n")
+    log("NVIDIA modules unloaded; runtime PM enabled.")
+
+if (GPU / "vendor").read_text().strip() != "0x10de":
+    raise SystemExit("Unexpected PCI device")
+
+log("NVIDIA idle monitor started. Timeout: 60 seconds.")
+idle_since = time.monotonic()
+
+while True:
+    try:
+        with open(LEASE, "a+") as lease:
+            try:
+                fcntl.flock(
+                    lease,
+                    fcntl.LOCK_EX | fcntl.LOCK_NB,
+                )
+            except BlockingIOError:
+                idle_since = time.monotonic()
+            else:
+                state = (GPU / "power_state").read_text().strip()
+
+                if state == "D3cold" and not loaded_modules():
+                    idle_since = time.monotonic()
+
+                elif gpu_busy():
+                    idle_since = time.monotonic()
+
+                elif time.monotonic() - idle_since >= TIMEOUT:
+                    log("60 seconds idle. Requesting poweroff.")
+                    poweroff()
+                    idle_since = time.monotonic()
+
+    except Exception as error:
+        log(f"Power management deferred: {error}")
+        idle_since = time.monotonic()
+
+    time.sleep(INTERVAL)

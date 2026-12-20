@@ -1,0 +1,14 @@
+[Unit]
+Description=NVIDIA automatic idle power management
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/nvidia-idle-poweroff
+Restart=on-failure
+RestartSec=5
+RuntimeDirectory=nvidia-idle-poweroff
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+
+[Install]
+WantedBy=multi-user.target

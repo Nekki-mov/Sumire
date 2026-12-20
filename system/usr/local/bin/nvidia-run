@@ -1,0 +1,27 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+if [[ $# -eq 0 ]]; then
+    echo "Usage: nvidia-run APPLICATION [ARGS...]"
+    exit 1
+fi
+
+lease=/run/nvidia-idle-poweroff/lease.lock
+
+if [[ ! -r "$lease" ]]; then
+    echo "NVIDIA power management service is not running."
+    exit 1
+fi
+
+exec 9<"$lease"
+flock -s 9
+
+sudo -n /usr/local/sbin/nvidia-wake
+
+env -u __EGL_VENDOR_LIBRARY_FILENAMES \
+    -u VK_ICD_FILENAMES \
+    __NV_PRIME_RENDER_OFFLOAD=1 \
+    __GLX_VENDOR_LIBRARY_NAME=nvidia \
+    __VK_LAYER_NV_optimus=NVIDIA_only \
+    VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.json \
+    "$@"

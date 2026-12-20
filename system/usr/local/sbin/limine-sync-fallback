@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+src=/boot/EFI/limine/limine_x64.efi
+dst=/boot/EFI/BOOT/BOOTX64.EFI
+
+findmnt --mountpoint /boot >/dev/null
+
+verification=$(LC_ALL=C sbctl verify "$src")
+grep -Fq "$src is signed" <<< "$verification"
+
+if cmp -s "$src" "$dst"; then
+    echo "[OK] EFI fallback already synchronized."
+    exit 0
+fi
+
+stage=$(mktemp /boot/EFI/BOOT/.fallback-XXXXXX.efi)
+trap 'rm -f -- "$stage"' EXIT
+
+cp "$src" "$stage"
+
+verification=$(LC_ALL=C sbctl verify "$stage")
+grep -Fq "$stage is signed" <<< "$verification"
+
+mv -f "$stage" "$dst"
+sync -f "$dst"
+
+cmp "$src" "$dst"
+echo "[OK] Signed EFI fallback synchronized."

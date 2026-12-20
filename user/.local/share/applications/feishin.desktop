@@ -1,0 +1,14 @@
+#!/usr/bin/env xdg-open
+[Desktop Entry]
+Name=Feishin
+GenericName=Music player
+Exec=env -u __NV_PRIME_RENDER_OFFLOAD -u __NV_PRIME_RENDER_OFFLOAD_PROVIDER -u __VK_LAYER_NV_optimus -u VK_ICD_FILENAMES -u VK_DRIVER_FILES DRI_PRIME=0 __GLX_VENDOR_LIBRARY_NAME=mesa __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json "VK_LOADER_DRIVERS_SELECT=*intel*" VK_LOADER_LAYERS_DISABLE=VK_LAYER_NV_optimus,VK_LAYER_NV_present /usr/bin/feishin %U
+TryExec=/usr/bin/feishin
+Terminal=false
+Type=Application
+Icon=feishin
+StartupWMClass=feishin
+SingleMainWindow=true
+Categories=AudioVideo;Audio;Player;Music;
+Keywords=Navidrome;Jellyfin;Subsonic;OpenSubsonic
+Comment=A player for your self-hosted music server

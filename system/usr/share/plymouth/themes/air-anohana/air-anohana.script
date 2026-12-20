@@ -1,0 +1,82 @@
+# AIR - Anohana. Flat flower, continuous rotation, no fake progress.
+Window.SetBackgroundTopColor(0.094118, 0.094118, 0.145098);
+Window.SetBackgroundBottomColor(0.094118, 0.094118, 0.145098);
+scale = Window.GetWidth() / 1920.0;
+if (scale > Window.GetHeight() / 1080.0) scale = Window.GetHeight() / 1080.0;
+cx = Window.GetX() + Window.GetWidth() / 2;
+cy = Window.GetY() + Window.GetHeight() * 0.46;
+show_greeting = 0;
+if (Plymouth.GetMode() == "boot") show_greeting = 1;
+if (show_greeting == 0) cy = Window.GetY() + Window.GetHeight() / 2;
+
+dango_src = Image("dango.png");
+flower = dango_src.Scale(
+    Math.Int(240 * scale),
+    Math.Int(240 * scale * dango_src.GetHeight() / dango_src.GetWidth())
+);
+
+flower_sprite = Sprite(flower);
+flower_sprite.SetPosition(cx - flower.GetWidth() / 2, cy - flower.GetHeight() / 2, 10);
+greeting_src = Image("greeting.png");
+greeting = greeting_src.Scale(Math.Int(greeting_src.GetWidth() * scale / 2), Math.Int(greeting_src.GetHeight() * scale / 2));
+greeting_sprite = Sprite(greeting);
+greeting_sprite.SetPosition(cx - greeting.GetWidth() / 2, cy + 120 * scale, 11);
+greeting_sprite.SetOpacity(show_greeting);
+global.frame = 0;
+global.normal = 1;
+fun refresh_callback() {
+    if (global.normal == 1) {
+        global.frame = (global.frame + 1) % 120;
+        t = global.frame / 120.0;
+        bounce = 48 * scale * t * (1 - t);
+        flower_sprite.SetY(cy - flower.GetHeight() / 2 - bounce);
+    }
+}
+Plymouth.SetRefreshFunction(refresh_callback);
+
+# Preserve Plymouth's interactive prompts and messages.
+prompt_sprite = Sprite();
+entry_sprite = Sprite();
+message_sprite = Sprite();
+prompt_sprite.SetOpacity(0);
+entry_sprite.SetOpacity(0);
+message_sprite.SetOpacity(0);
+fun display_prompt(prompt, entry) {
+    global.normal = 0;
+    flower_sprite.SetOpacity(0.20);
+    greeting_sprite.SetOpacity(0);
+    if (entry == "") entry = " ";
+    prompt_image = Image.Text(prompt, 0.80, 0.84, 0.96);
+    entry_image = Image.Text(entry, 0.80, 0.65, 0.97);
+    prompt_sprite.SetImage(prompt_image);
+    entry_sprite.SetImage(entry_image);
+    prompt_sprite.SetPosition(cx - prompt_image.GetWidth() / 2, Window.GetY() + Window.GetHeight() * 0.68, 30);
+    entry_sprite.SetPosition(cx - entry_image.GetWidth() / 2, Window.GetY() + Window.GetHeight() * 0.74, 31);
+    prompt_sprite.SetOpacity(1);
+    entry_sprite.SetOpacity(1);
+}
+fun password_callback(prompt, bullets) {
+    entry = "";
+    for (i = 0; i < bullets; i++) entry += "*";
+    display_prompt(prompt, entry);
+}
+fun question_callback(prompt, entry) { display_prompt(prompt, entry); }
+fun normal_callback() {
+    global.normal = 1;
+    flower_sprite.SetOpacity(1);
+    greeting_sprite.SetOpacity(show_greeting);
+    prompt_sprite.SetOpacity(0);
+    entry_sprite.SetOpacity(0);
+}
+fun message_callback(message) {
+    message_image = Image.Text(message, 0.65, 0.68, 0.78);
+    message_sprite.SetImage(message_image);
+    message_sprite.SetPosition(cx - message_image.GetWidth() / 2, Window.GetY() + Window.GetHeight() * 0.90, 40);
+    message_sprite.SetOpacity(1);
+}
+fun hide_message_callback(message) { message_sprite.SetOpacity(0); }
+Plymouth.SetDisplayPasswordFunction(password_callback);
+Plymouth.SetDisplayQuestionFunction(question_callback);
+Plymouth.SetDisplayNormalFunction(normal_callback);
+Plymouth.SetMessageFunction(message_callback);
+Plymouth.SetHideMessageFunction(hide_message_callback);
